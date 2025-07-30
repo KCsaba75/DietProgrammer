@@ -1,0 +1,130 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { insertProgramSchema, insertProgressEntrySchema } from "@shared/schema";
+import { z } from "zod";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Get user programs
+  app.get("/api/programs", async (req, res) => {
+    try {
+      // For demo purposes, using a default user ID
+      // In production, this would come from authentication
+      const userId = "demo-user";
+      const programs = await storage.getProgramsByUserId(userId);
+      res.json(programs);
+    } catch (error) {
+      console.error("Error fetching programs:", error);
+      res.status(500).json({ message: "Hiba a programok betöltésekor" });
+    }
+  });
+
+  // Get active program
+  app.get("/api/programs/active", async (req, res) => {
+    try {
+      const userId = "demo-user";
+      const activeProgram = await storage.getActiveProgram(userId);
+      res.json(activeProgram || null);
+    } catch (error) {
+      console.error("Error fetching active program:", error);
+      res.status(500).json({ message: "Hiba az aktív program betöltésekor" });
+    }
+  });
+
+  // Create new program
+  app.post("/api/programs", async (req, res) => {
+    try {
+      const programData = insertProgramSchema.parse({
+        ...req.body,
+        userId: "demo-user",
+        isActive: true
+      });
+
+      const program = await storage.createProgram(programData);
+      res.status(201).json(program);
+    } catch (error) {
+      console.error("Error creating program:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Érvénytelen adatok", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Hiba a program létrehozásakor" });
+      }
+    }
+  });
+
+  // Update program
+  app.patch("/api/programs/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Érvénytelen program azonosító" });
+      }
+
+      const program = await storage.updateProgram(id, req.body);
+      res.json(program);
+    } catch (error) {
+      console.error("Error updating program:", error);
+      res.status(500).json({ message: "Hiba a program frissítésekor" });
+    }
+  });
+
+  // Get progress entries for a program
+  app.get("/api/programs/:id/progress", async (req, res) => {
+    try {
+      const programId = parseInt(req.params.id);
+      if (isNaN(programId)) {
+        return res.status(400).json({ message: "Érvénytelen program azonosító" });
+      }
+
+      const entries = await storage.getProgressEntriesByProgramId(programId);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching progress entries:", error);
+      res.status(500).json({ message: "Hiba a haladási adatok betöltésekor" });
+    }
+  });
+
+  // Create progress entry
+  app.post("/api/programs/:id/progress", async (req, res) => {
+    try {
+      const programId = parseInt(req.params.id);
+      if (isNaN(programId)) {
+        return res.status(400).json({ message: "Érvénytelen program azonosító" });
+      }
+
+      const entryData = insertProgressEntrySchema.parse({
+        ...req.body,
+        programId
+      });
+
+      const entry = await storage.createProgressEntry(entryData);
+      res.status(201).json(entry);
+    } catch (error) {
+      console.error("Error creating progress entry:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Érvénytelen adatok", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Hiba a haladás mentésekor" });
+      }
+    }
+  });
+
+  // Get latest progress entry for a program
+  app.get("/api/programs/:id/progress/latest", async (req, res) => {
+    try {
+      const programId = parseInt(req.params.id);
+      if (isNaN(programId)) {
+        return res.status(400).json({ message: "Érvénytelen program azonosító" });
+      }
+
+      const entry = await storage.getLatestProgressEntry(programId);
+      res.json(entry || null);
+    } catch (error) {
+      console.error("Error fetching latest progress entry:", error);
+      res.status(500).json({ message: "Hiba a legutóbbi haladási adat betöltésekor" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

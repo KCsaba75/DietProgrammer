@@ -1,0 +1,118 @@
+import { 
+  users, 
+  programs, 
+  progressEntries,
+  type User, 
+  type InsertUser,
+  type Program,
+  type InsertProgram,
+  type ProgressEntry,
+  type InsertProgressEntry
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, and } from "drizzle-orm";
+
+export interface IStorage {
+  // User methods
+  getUser(id: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  
+  // Program methods
+  createProgram(program: InsertProgram): Promise<Program>;
+  getProgramsByUserId(userId: string): Promise<Program[]>;
+  getActiveProgram(userId: string): Promise<Program | undefined>;
+  updateProgram(id: number, updates: Partial<Program>): Promise<Program>;
+  
+  // Progress methods
+  createProgressEntry(entry: InsertProgressEntry): Promise<ProgressEntry>;
+  getProgressEntriesByProgramId(programId: number): Promise<ProgressEntry[]>;
+  getLatestProgressEntry(programId: number): Promise<ProgressEntry | undefined>;
+}
+
+export class DatabaseStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  async createProgram(program: InsertProgram): Promise<Program> {
+    // First, deactivate any existing active programs for this user
+    await db
+      .update(programs)
+      .set({ isActive: false })
+      .where(and(eq(programs.userId, program.userId), eq(programs.isActive, true)));
+
+    const [newProgram] = await db
+      .insert(programs)
+      .values(program)
+      .returning();
+    return newProgram;
+  }
+
+  async getProgramsByUserId(userId: string): Promise<Program[]> {
+    return await db
+      .select()
+      .from(programs)
+      .where(eq(programs.userId, userId))
+      .orderBy(desc(programs.createdAt));
+  }
+
+  async getActiveProgram(userId: string): Promise<Program | undefined> {
+    const [program] = await db
+      .select()
+      .from(programs)
+      .where(and(eq(programs.userId, userId), eq(programs.isActive, true)));
+    return program || undefined;
+  }
+
+  async updateProgram(id: number, updates: Partial<Program>): Promise<Program> {
+    const [program] = await db
+      .update(programs)
+      .set(updates)
+      .where(eq(programs.id, id))
+      .returning();
+    return program;
+  }
+
+  async createProgressEntry(entry: InsertProgressEntry): Promise<ProgressEntry> {
+    const [progressEntry] = await db
+      .insert(progressEntries)
+      .values(entry)
+      .returning();
+    return progressEntry;
+  }
+
+  async getProgressEntriesByProgramId(programId: number): Promise<ProgressEntry[]> {
+    return await db
+      .select()
+      .from(progressEntries)
+      .where(eq(progressEntries.programId, programId))
+      .orderBy(desc(progressEntries.date));
+  }
+
+  async getLatestProgressEntry(programId: number): Promise<ProgressEntry | undefined> {
+    const [entry] = await db
+      .select()
+      .from(progressEntries)
+      .where(eq(progressEntries.programId, programId))
+      .orderBy(desc(progressEntries.date))
+      .limit(1);
+    return entry || undefined;
+  }
+}
+
+export const storage = new DatabaseStorage();
