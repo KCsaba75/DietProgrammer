@@ -97,7 +97,7 @@ export function ProgramStatus({ currentUser }: ProgramStatusProps) {
         id: activeProgram.id,
         updates: { 
           isActive: false,
-          endDate: new Date().toISOString() as any,
+          endDate: new Date(),
         },
       });
     }

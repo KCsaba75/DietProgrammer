@@ -94,7 +94,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Érvénytelen program azonosító" });
       }
 
-      const program = await storage.updateProgram(id, req.body);
+      const updates = req.body.updates || req.body;
+      
+      // Convert date strings to Date objects if present
+      if (updates.endDate) {
+        updates.endDate = new Date(updates.endDate);
+      }
+      if (updates.startDate) {
+        updates.startDate = new Date(updates.startDate);
+      }
+      
+      const program = await storage.updateProgram(id, updates);
       res.json(program);
     } catch (error) {
       console.error("Error updating program:", error);

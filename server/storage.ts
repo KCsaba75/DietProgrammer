@@ -85,9 +85,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateProgram(id: number, updates: Partial<Program>): Promise<Program> {
+    // Convert endDate to proper Date object if it's a string
+    const sanitizedUpdates = { ...updates };
+    if (sanitizedUpdates.endDate && typeof sanitizedUpdates.endDate === 'string') {
+      sanitizedUpdates.endDate = new Date(sanitizedUpdates.endDate);
+    }
+    
     const [program] = await db
       .update(programs)
-      .set(updates)
+      .set(sanitizedUpdates)
       .where(eq(programs.id, id))
       .returning();
     return program;
