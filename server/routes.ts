@@ -1,10 +1,45 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertProgramSchema, insertProgressEntrySchema } from "@shared/schema";
+import { insertProgramSchema, insertProgressEntrySchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Create new user
+  app.post("/api/users", async (req, res) => {
+    try {
+      const userData = insertUserSchema.parse(req.body);
+      
+      // Check if user already exists
+      const existingUser = await storage.getUserByUsername(userData.username);
+      if (existingUser) {
+        return res.status(400).json({ message: "A felhasználónév már létezik" });
+      }
+
+      const user = await storage.createUser(userData);
+      res.status(201).json({ id: user.id, username: user.username });
+    } catch (error) {
+      console.error("Error creating user:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Érvénytelen adatok", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Hiba a felhasználó létrehozásakor" });
+      }
+    }
+  });
+
+  // Get all users
+  app.get("/api/users", async (req, res) => {
+    try {
+      // For demo purposes - in production this would need proper authentication
+      const users = await storage.getAllUsers();
+      res.json(users.map((user: any) => ({ id: user.id, username: user.username })));
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Hiba a felhasználók betöltésekor" });
+    }
+  });
+
   // Get user programs
   app.get("/api/programs", async (req, res) => {
     try {

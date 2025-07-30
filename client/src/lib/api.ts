@@ -1,5 +1,5 @@
 import { apiRequest } from "./queryClient";
-import type { Program, InsertProgram, ProgressEntry, InsertProgressEntry } from "@shared/schema";
+import type { Program, InsertProgram, ProgressEntry, InsertProgressEntry, User, InsertUser } from "@shared/schema";
 
 export const api = {
   // Program methods
@@ -40,6 +40,18 @@ export const api = {
   getLatestProgressEntry: async (programId: number): Promise<ProgressEntry | null> => {
     const res = await fetch(`/api/programs/${programId}/progress/latest`);
     if (!res.ok) throw new Error("Failed to fetch latest progress entry");
+    return res.json();
+  },
+
+  // User methods
+  getUsers: async (): Promise<Pick<User, 'id' | 'username'>[]> => {
+    const res = await fetch("/api/users");
+    if (!res.ok) throw new Error("Failed to fetch users");
+    return res.json();
+  },
+
+  createUser: async (user: InsertUser): Promise<Pick<User, 'id' | 'username'>> => {
+    const res = await apiRequest("POST", "/api/users", user);
     return res.json();
   },
 };

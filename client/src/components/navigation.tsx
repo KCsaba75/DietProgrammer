@@ -3,7 +3,7 @@ import { useTheme } from "./theme-provider";
 import { Button } from "@/components/ui/button";
 import { Moon, Sun, User, Dumbbell, Home, Play, Utensils, TrendingUp } from "lucide-react";
 
-type TabType = "home" | "programs" | "diet" | "exercise" | "progress";
+type TabType = "home" | "users" | "programs" | "diet" | "exercise" | "progress";
 
 interface NavigationProps {
   activeTab: TabType;
@@ -15,6 +15,7 @@ export function Navigation({ activeTab, onTabChange }: NavigationProps) {
 
   const tabs = [
     { id: "home" as TabType, label: "Kezdőlap", icon: Home },
+    { id: "users" as TabType, label: "Felhasználók", icon: User },
     { id: "programs" as TabType, label: "Programok", icon: Play },
     { id: "diet" as TabType, label: "Étrend", icon: Utensils },
     { id: "exercise" as TabType, label: "Edzés", icon: Dumbbell },

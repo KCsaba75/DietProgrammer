@@ -9,11 +9,12 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Navigation } from "@/components/navigation";
 import { ProgramStatus } from "@/components/program-status";
+import { UserManagement } from "@/components/user-management";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Play, Utensils, Dumbbell, TrendingUp, Save, ChartLine } from "lucide-react";
 
-type TabType = "home" | "programs" | "diet" | "exercise" | "progress";
+type TabType = "home" | "users" | "programs" | "diet" | "exercise" | "progress";
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<TabType>("home");
@@ -156,6 +157,8 @@ export default function Home() {
             </Card>
           </div>
         )}
+
+        {activeTab === "users" && <UserManagement />}
 
         {activeTab === "programs" && (
           <Card>

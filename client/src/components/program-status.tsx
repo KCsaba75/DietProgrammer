@@ -92,7 +92,7 @@ export function ProgramStatus() {
         id: activeProgram.id,
         updates: { 
           isActive: false,
-          endDate: new Date().toISOString(),
+          endDate: new Date(),
         },
       });
     }

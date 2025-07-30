@@ -50,6 +50,16 @@ The application uses three main tables:
 - **API Routes**: RESTful endpoints for programs and progress tracking
 - **Authentication**: Basic user management (currently using demo user)
 
+## Recent Changes
+
+### 2025-01-30
+- **✓ Felhasználó kezelés hozzáadva**: Új felhasználók létrehozásának lehetősége
+- **✓ Adatbázis kapcsolat**: PostgreSQL adatbázis konfigurálva és demo felhasználó létrehozva
+- **✓ API végpontok bővítése**: Felhasználó CRUD műveletek implementálva
+- **✓ Sötét/világos mód**: Theme provider és váltó gomb működik
+- **✓ Magyar nyelvi támogatás**: Teljes alkalmazás magyar nyelven
+- **✓ Dialog komponens**: Felhasználó regisztrációs modal hozzáadva
+
 ## Data Flow
 
 1. **User Interaction**: Users interact with React components in the frontend
