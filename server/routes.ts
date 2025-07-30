@@ -43,9 +43,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get user programs
   app.get("/api/programs", async (req, res) => {
     try {
-      // For demo purposes, using a default user ID
-      // In production, this would come from authentication
-      const userId = "demo-user";
+      // Get userId from query parameter or default to demo-user
+      const userId = (req.query.userId as string) || "demo-user";
       const programs = await storage.getProgramsByUserId(userId);
       res.json(programs);
     } catch (error) {
@@ -57,7 +56,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get active program
   app.get("/api/programs/active", async (req, res) => {
     try {
-      const userId = "demo-user";
+      const userId = (req.query.userId as string) || "demo-user";
       const activeProgram = await storage.getActiveProgram(userId);
       res.json(activeProgram || null);
     } catch (error) {
@@ -71,7 +70,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const programData = insertProgramSchema.parse({
         ...req.body,
-        userId: "demo-user",
+        userId: (req.body.userId as string) || "demo-user",
         isActive: true
       });
 

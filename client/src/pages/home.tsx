@@ -16,7 +16,12 @@ import { Play, Utensils, Dumbbell, TrendingUp, Save, ChartLine } from "lucide-re
 
 type TabType = "home" | "users" | "programs" | "diet" | "exercise" | "progress";
 
-export default function Home() {
+interface HomeProps {
+  currentUser: { id: string; username: string };
+  onLogout: () => void;
+}
+
+export default function Home({ currentUser, onLogout }: HomeProps) {
   const [activeTab, setActiveTab] = useState<TabType>("home");
   const [progressForm, setProgressForm] = useState({
     weight: "",
@@ -30,13 +35,13 @@ export default function Home() {
   const queryClient = useQueryClient();
 
   const { data: activeProgram } = useQuery({
-    queryKey: ["/api/programs/active"],
-    queryFn: api.getActiveProgram,
+    queryKey: ["/api/programs/active", currentUser.id],
+    queryFn: () => api.getActiveProgram(currentUser.id),
   });
 
   const { data: programs = [] } = useQuery({
-    queryKey: ["/api/programs"],
-    queryFn: api.getPrograms,
+    queryKey: ["/api/programs", currentUser.id],
+    queryFn: () => api.getPrograms(currentUser.id),
   });
 
   const { data: progressEntries = [] } = useQuery({
@@ -112,12 +117,17 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
-      <Navigation activeTab={activeTab} onTabChange={setActiveTab} />
+      <Navigation 
+        activeTab={activeTab} 
+        onTabChange={setActiveTab} 
+        currentUser={currentUser}
+        onLogout={onLogout}
+      />
       
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {activeTab === "home" && (
           <div>
-            <ProgramStatus />
+            <ProgramStatus currentUser={currentUser} />
             
             {/* Daily Progress */}
             <Card>

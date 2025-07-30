@@ -9,14 +9,18 @@ import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import type { Program } from "@shared/schema";
 
-export function ProgramStatus() {
+interface ProgramStatusProps {
+  currentUser: { id: string; username: string };
+}
+
+export function ProgramStatus({ currentUser }: ProgramStatusProps) {
   const [startWeight, setStartWeight] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const { data: activeProgram, isLoading } = useQuery({
-    queryKey: ["/api/programs/active"],
-    queryFn: api.getActiveProgram,
+    queryKey: ["/api/programs/active", currentUser.id],
+    queryFn: () => api.getActiveProgram(currentUser.id),
   });
 
   const { data: latestProgress } = useQuery({
@@ -28,8 +32,8 @@ export function ProgramStatus() {
   const createProgramMutation = useMutation({
     mutationFn: api.createProgram,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/programs/active"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/programs/active", currentUser.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/programs", currentUser.id] });
       toast({
         title: "Siker!",
         description: "A fogyási program elindult!",
@@ -49,8 +53,8 @@ export function ProgramStatus() {
     mutationFn: ({ id, updates }: { id: number; updates: Partial<Program> }) =>
       api.updateProgram(id, updates),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/programs/active"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/programs/active", currentUser.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/programs", currentUser.id] });
       toast({
         title: "Siker!",
         description: "A program leállítva!",
@@ -83,6 +87,7 @@ export function ProgramStatus() {
       targetWeight: (parseFloat(startWeight) - 16).toString(), // Default 16kg loss goal
       dailyCalorieGoal: 1500,
       isActive: true,
+      userId: currentUser.id,
     });
   };
 
@@ -92,7 +97,7 @@ export function ProgramStatus() {
         id: activeProgram.id,
         updates: { 
           isActive: false,
-          endDate: new Date(),
+          endDate: new Date().toISOString() as any,
         },
       });
     }

@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { useTheme } from "./theme-provider";
 import { Button } from "@/components/ui/button";
-import { Moon, Sun, User, Dumbbell, Home, Play, Utensils, TrendingUp } from "lucide-react";
+import { Moon, Sun, User, Dumbbell, Home, Play, Utensils, TrendingUp, LogOut } from "lucide-react";
 
 type TabType = "home" | "users" | "programs" | "diet" | "exercise" | "progress";
 
 interface NavigationProps {
   activeTab: TabType;
   onTabChange: (tab: TabType) => void;
+  currentUser: { id: string; username: string };
+  onLogout: () => void;
 }
 
-export function Navigation({ activeTab, onTabChange }: NavigationProps) {
+export function Navigation({ activeTab, onTabChange, currentUser, onLogout }: NavigationProps) {
   const { theme, toggleTheme } = useTheme();
 
   const tabs = [
@@ -56,7 +58,16 @@ export function Navigation({ activeTab, onTabChange }: NavigationProps) {
                 <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
                   <User className="text-white text-sm" size={16} />
                 </div>
-                <span className="text-sm font-medium">Felhasználó</span>
+                <span className="text-sm font-medium">{currentUser.username}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onLogout}
+                  className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600"
+                  title="Kijelentkezés"
+                >
+                  <LogOut className="h-4 w-4 text-gray-600" />
+                </Button>
               </div>
             </div>
           </div>

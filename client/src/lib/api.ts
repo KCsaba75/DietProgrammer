@@ -3,19 +3,21 @@ import type { Program, InsertProgram, ProgressEntry, InsertProgressEntry, User, 
 
 export const api = {
   // Program methods
-  getPrograms: async (): Promise<Program[]> => {
-    const res = await fetch("/api/programs");
+  getPrograms: async (userId?: string): Promise<Program[]> => {
+    const params = userId ? `?userId=${userId}` : '';
+    const res = await fetch(`/api/programs${params}`);
     if (!res.ok) throw new Error("Failed to fetch programs");
     return res.json();
   },
 
-  getActiveProgram: async (): Promise<Program | null> => {
-    const res = await fetch("/api/programs/active");
+  getActiveProgram: async (userId?: string): Promise<Program | null> => {
+    const params = userId ? `?userId=${userId}` : '';
+    const res = await fetch(`/api/programs/active${params}`);
     if (!res.ok) throw new Error("Failed to fetch active program");
     return res.json();
   },
 
-  createProgram: async (program: Omit<InsertProgram, "userId">): Promise<Program> => {
+  createProgram: async (program: Omit<InsertProgram, "userId"> & { userId?: string }): Promise<Program> => {
     const res = await apiRequest("POST", "/api/programs", program);
     return res.json();
   },
