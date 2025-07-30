@@ -79,7 +79,7 @@ export function ProgramStatus({ currentUser }: ProgramStatusProps) {
       return;
     }
 
-    const programName = `Gerinckímélő Fogyókúra #${new Date().getFullYear()}`;
+    const programName = `${currentUser.username} - Gerinckímélő Fogyókúra #${new Date().getFullYear()}`;
     
     createProgramMutation.mutate({
       name: programName,

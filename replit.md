@@ -59,6 +59,9 @@ The application uses three main tables:
 - **✓ Sötét/világos mód**: Theme provider és váltó gomb működik
 - **✓ Magyar nyelvi támogatás**: Teljes alkalmazás magyar nyelven
 - **✓ Dialog komponens**: Felhasználó regisztrációs modal hozzáadva
+- **✓ Bejelentkezési rendszer**: Teljes autentikáció felhasználó specifikus adatokkal
+- **✓ Program leállítás javítva**: Timestamp kezelési hibák megoldva
+- **✓ Program névben felhasználónév**: Program nevek most tartalmazzák a felhasználót
 
 ## Data Flow
 
