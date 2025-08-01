@@ -11,6 +11,7 @@ import { Navigation } from "@/components/navigation";
 import { ProgramStatus } from "@/components/program-status";
 import { UserManagement } from "@/components/user-management";
 import { WorkoutPlanner } from "@/components/workout-planner";
+import { DietPlanner } from "@/components/diet-planner";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Play, Utensils, Dumbbell, TrendingUp, Save, ChartLine } from "lucide-react";
@@ -233,23 +234,11 @@ export default function Home({ currentUser, onLogout }: HomeProps) {
         )}
 
         {activeTab === "diet" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-2xl font-bold">Étrendi Terv</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-                <Utensils className="mx-auto text-4xl mb-4" size={48} />
-                <p>Étrendi tartalom itt lesz megjelenítve</p>
-              </div>
-            </CardContent>
-          </Card>
+          <DietPlanner currentDay={activeProgram?.daysCompleted ? activeProgram.daysCompleted + 1 : 1} />
         )}
 
         {activeTab === "exercise" && (
-          <WorkoutPlanner 
-            onExerciseComplete={(count) => setProgressForm(prev => ({ ...prev, exerciseCompleted: count }))} 
-          />
+          <WorkoutPlanner currentDay={activeProgram?.daysCompleted ? activeProgram.daysCompleted + 1 : 1} />
         )}
 
         {activeTab === "progress" && (

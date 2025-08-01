@@ -68,10 +68,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create new program
   app.post("/api/programs", async (req, res) => {
     try {
+      const userId = (req.body.userId as string) || "demo-user";
+      
+      // Check if user already has an active program
+      const existingActive = await storage.getActiveProgram(userId);
+      if (existingActive) {
+        return res.status(400).json({ message: "Már van aktív programod! Előbb fejezd be azt." });
+      }
+
       const programData = insertProgramSchema.parse({
         ...req.body,
-        userId: (req.body.userId as string) || "demo-user",
-        isActive: true
+        userId,
+        isActive: true,
+        startDate: new Date(),
+        totalDays: 60,
+        daysCompleted: 0
       });
 
       const program = await storage.createProgram(programData);
@@ -166,6 +177,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching latest progress entry:", error);
       res.status(500).json({ message: "Hiba a legutóbbi haladási adat betöltésekor" });
+    }
+  });
+
+  // Meal plan routes
+  app.get("/api/meal-plans/:day", async (req, res) => {
+    try {
+      const day = parseInt(req.params.day);
+      if (isNaN(day) || day < 1 || day > 60) {
+        return res.status(400).json({ message: "Érvénytelen nap (1-60 közötti szám szükséges)" });
+      }
+
+      const mealPlans = await storage.getMealPlansByDay(day);
+      res.json(mealPlans);
+    } catch (error) {
+      console.error("Error fetching meal plans:", error);
+      res.status(500).json({ message: "Hiba az étrendek betöltésekor" });
+    }
+  });
+
+  app.get("/api/meal-plans", async (req, res) => {
+    try {
+      const mealPlans = await storage.getAllMealPlans();
+      res.json(mealPlans);
+    } catch (error) {
+      console.error("Error fetching all meal plans:", error);
+      res.status(500).json({ message: "Hiba az étrendek betöltésekor" });
+    }
+  });
+
+  // Initialize meal plans for new program
+  app.post("/api/programs/:id/initialize-meals", async (req, res) => {
+    try {
+      const programId = parseInt(req.params.id);
+      if (isNaN(programId)) {
+        return res.status(400).json({ message: "Érvénytelen program azonosító" });
+      }
+
+      // This would populate the meal plans table with 60 days of meals
+      // For now, return success (the frontend will use the static meal plan data)
+      res.json({ message: "Étrendek inicializálva", programId });
+    } catch (error) {
+      console.error("Error initializing meal plans:", error);
+      res.status(500).json({ message: "Hiba az étrendek inicializálásakor" });
     }
   });
 

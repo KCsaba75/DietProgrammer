@@ -19,6 +19,8 @@ export const programs = pgTable("programs", {
   isActive: boolean("is_active").default(false),
   startDate: timestamp("start_date").defaultNow(),
   endDate: timestamp("end_date"),
+  daysCompleted: integer("days_completed").default(0),
+  totalDays: integer("total_days").default(60),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -30,7 +32,24 @@ export const progressEntries = pgTable("progress_entries", {
   calories: integer("calories"),
   water: decimal("water", { precision: 3, scale: 1 }),
   exerciseCompleted: integer("exercise_completed").default(0),
+  workoutDay: integer("workout_day"), // Which day of the 60-day plan
+  completedExercises: text("completed_exercises"), // JSON array of completed exercise IDs
   notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const mealPlans = pgTable("meal_plans", {
+  id: serial("id").primaryKey(),
+  day: integer("day").notNull(), // 1-60
+  mealType: text("meal_type").notNull(), // breakfast, lunch, dinner, snack
+  name: text("name").notNull(),
+  ingredients: text("ingredients").notNull(),
+  calories: integer("calories").notNull(),
+  protein: decimal("protein", { precision: 5, scale: 2 }),
+  carbs: decimal("carbs", { precision: 5, scale: 2 }),
+  fat: decimal("fat", { precision: 5, scale: 2 }),
+  instructions: text("instructions"),
+  dietaryRestrictions: text("dietary_restrictions"), // JSON array: no fish, no boiled eggs, etc.
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -47,6 +66,10 @@ export const progressEntriesRelations = relations(progressEntries, ({ one }) => 
     fields: [progressEntries.programId],
     references: [programs.id],
   }),
+}));
+
+export const mealPlansRelations = relations(mealPlans, ({ many }) => ({
+  // No direct foreign key, but meal plans are linked by day number
 }));
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -68,9 +91,16 @@ export const insertProgressEntrySchema = createInsertSchema(progressEntries).omi
   createdAt: true,
 });
 
+export const insertMealPlanSchema = createInsertSchema(mealPlans).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertProgram = z.infer<typeof insertProgramSchema>;
 export type Program = typeof programs.$inferSelect;
 export type InsertProgressEntry = z.infer<typeof insertProgressEntrySchema>;
 export type ProgressEntry = typeof progressEntries.$inferSelect;
+export type InsertMealPlan = z.infer<typeof insertMealPlanSchema>;
+export type MealPlan = typeof mealPlans.$inferSelect;

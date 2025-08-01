@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Play, Square, AlertCircle, Weight, Target, Flame, Calendar } from "lucide-react";
+import { Play, Square, AlertCircle, Weight, Target, Flame, Calendar, Clock, Trophy } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import type { Program } from "@shared/schema";
@@ -121,6 +122,16 @@ export function ProgramStatus({ currentUser }: ProgramStatusProps) {
   const startWeightNum = activeProgram?.startWeight ? parseFloat(activeProgram.startWeight) : null;
   const targetWeightNum = activeProgram?.targetWeight ? parseFloat(activeProgram.targetWeight) : null;
   const weightLoss = startWeightNum && currentWeight ? startWeightNum - currentWeight : null;
+  
+  // Calculate days and progress
+  const daysCompleted = activeProgram?.daysCompleted || 0;
+  const totalDays = activeProgram?.totalDays || 60;
+  const daysRemaining = Math.max(0, totalDays - daysCompleted);
+  const progressPercentage = Math.round((daysCompleted / totalDays) * 100);
+  
+  // Calculate start date and current day
+  const startDate = activeProgram?.startDate ? new Date(activeProgram.startDate) : null;
+  const currentDay = startDate ? Math.floor((Date.now() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1 : 1;
 
   return (
     <>
@@ -192,6 +203,53 @@ export function ProgramStatus({ currentUser }: ProgramStatusProps) {
               </Button>
             </div>
           </div>
+
+          {/* Program Progress */}
+          {isProgramActive && (
+            <div className="mt-6 p-4 bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 rounded-lg border border-green-200 dark:border-green-800">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center space-x-2">
+                  <Trophy className="text-green-500" size={20} />
+                  <h3 className="font-semibold text-green-800 dark:text-green-200">60 Napos Program Haladás</h3>
+                </div>
+                <div className="flex items-center space-x-4">
+                  <Badge variant="outline" className="bg-white dark:bg-gray-800">
+                    <Clock className="mr-1" size={12} />
+                    {daysCompleted}/{totalDays} nap
+                  </Badge>
+                  <Badge variant={daysRemaining <= 7 ? "destructive" : "default"}>
+                    {daysRemaining} nap hátra
+                  </Badge>
+                </div>
+              </div>
+              
+              <div className="space-y-3">
+                <div className="flex justify-between text-sm">
+                  <span className="text-green-700 dark:text-green-300">Elkészült: {progressPercentage}%</span>
+                  <span className="text-green-600 dark:text-green-400">Mai nap: {Math.min(currentDay, totalDays)}</span>
+                </div>
+                
+                <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
+                  <div 
+                    className="bg-gradient-to-r from-green-500 to-blue-500 h-3 rounded-full transition-all duration-500"
+                    style={{ width: `${progressPercentage}%` }}
+                  ></div>
+                </div>
+                
+                {daysRemaining <= 7 && daysRemaining > 0 && (
+                  <p className="text-sm text-orange-600 dark:text-orange-400 font-medium">
+                    ⚡ Közeledik a program vége! Tartsd ki!
+                  </p>
+                )}
+                
+                {daysCompleted >= totalDays && (
+                  <p className="text-sm text-green-600 dark:text-green-400 font-medium">
+                    🎉 Gratulálunk! Befejezted a 60 napos programot!
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Program Info */}
           <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">

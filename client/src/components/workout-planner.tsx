@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { 
@@ -15,25 +14,28 @@ import {
   Heart,
   Dumbbell,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Shield,
+  AlertTriangle
 } from "lucide-react";
-import { workoutPlan, getCurrentWeekWorkouts, getTotalWeeks, type DayWorkout, type Exercise } from "@/data/workoutPlan";
+import { workoutPlan, getCurrentWeekWorkouts, getWorkoutByDay, getWorkoutStats, type WorkoutDay, type Exercise } from "@/data/workoutPlan";
 
 interface WorkoutPlannerProps {
-  onExerciseComplete: (exerciseCount: number) => void;
+  currentDay?: number;
 }
 
-export function WorkoutPlanner({ onExerciseComplete }: WorkoutPlannerProps) {
-  const [selectedWeek, setSelectedWeek] = useState(1);
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+export function WorkoutPlanner({ currentDay = 1 }: WorkoutPlannerProps) {
+  const [selectedWeek, setSelectedWeek] = useState(Math.ceil(currentDay / 7));
+  const [selectedDay, setSelectedDay] = useState<number | null>(currentDay);
   const [completedExercises, setCompletedExercises] = useState<Set<string>>(new Set());
   
-  const totalWeeks = getTotalWeeks();
+  const totalWeeks = Math.ceil(workoutPlan.length / 7);
   const currentWeekWorkouts = getCurrentWeekWorkouts((selectedWeek - 1) * 7 + 1);
-  const selectedWorkout = selectedDay ? workoutPlan.find(w => w.day === selectedDay) : null;
+  const selectedWorkout = selectedDay ? getWorkoutByDay(selectedDay) : null;
+  const workoutStats = selectedDay ? getWorkoutStats(selectedDay) : null;
 
-  const handleExerciseToggle = (dayNumber: number, exerciseIndex: number, checked: boolean) => {
-    const exerciseId = `${dayNumber}-${exerciseIndex}`;
+  const handleExerciseToggle = (dayNumber: number, section: string, exerciseIndex: number, checked: boolean) => {
+    const exerciseId = `${dayNumber}-${section}-${exerciseIndex}`;
     const newCompleted = new Set(completedExercises);
     
     if (checked) {
@@ -43,111 +45,122 @@ export function WorkoutPlanner({ onExerciseComplete }: WorkoutPlannerProps) {
     }
     
     setCompletedExercises(newCompleted);
-    
-    // Count total completed exercises for the current day
-    if (selectedWorkout) {
-      const dayCompletedCount = selectedWorkout.exercises.filter((_, index) => 
-        newCompleted.has(`${selectedDay}-${index}`)
-      ).length;
-      
-      onExerciseComplete(dayCompletedCount);
+  };
+
+  const isExerciseCompleted = (dayNumber: number, section: string, exerciseIndex: number): boolean => {
+    const exerciseId = `${dayNumber}-${section}-${exerciseIndex}`;
+    return completedExercises.has(exerciseId);
+  };
+
+  const getDifficultyColor = (difficulty: string) => {
+    switch (difficulty) {
+      case 'Kezdő': return 'bg-green-500';
+      case 'Haladó': return 'bg-yellow-500';
+      case 'Nehéz': return 'bg-red-500';
+      default: return 'bg-gray-500';
     }
   };
 
-  const getCompletedExercisesForDay = (dayNumber: number): number => {
-    const workout = workoutPlan.find(w => w.day === dayNumber);
-    if (!workout) return 0;
-    
-    return workout.exercises.filter((_, index) => 
-      completedExercises.has(`${dayNumber}-${index}`)
-    ).length;
-  };
-
-  const getTotalCaloriesForDay = (dayNumber: number): number => {
-    const workout = workoutPlan.find(w => w.day === dayNumber);
-    if (!workout) return 0;
-    
-    return workout.exercises.reduce((total, exercise, index) => {
-      const isCompleted = completedExercises.has(`${dayNumber}-${index}`);
-      return total + (isCompleted ? exercise.calories : 0);
-    }, 0);
-  };
-
-  const getDayProgress = (dayNumber: number): number => {
-    const workout = workoutPlan.find(w => w.day === dayNumber);
-    if (!workout || workout.exercises.length === 0) return 0;
-    
-    const completed = getCompletedExercisesForDay(dayNumber);
-    return (completed / workout.exercises.length) * 100;
-  };
-
-  const ExerciseCard = ({ exercise, dayNumber, exerciseIndex }: { 
+  const ExerciseCard = ({ exercise, dayNumber, section, index }: { 
     exercise: Exercise; 
     dayNumber: number; 
-    exerciseIndex: number; 
+    section: string; 
+    index: number; 
   }) => {
-    const exerciseId = `${dayNumber}-${exerciseIndex}`;
-    const isCompleted = completedExercises.has(exerciseId);
+    const isCompleted = isExerciseCompleted(dayNumber, section, index);
     
     return (
-      <div className={`border rounded-lg p-4 transition-all ${
-        isCompleted ? 'border-green-500 bg-green-50 dark:bg-green-900/20' : 'border-gray-200 dark:border-gray-700'
-      }`}>
-        <div className="flex items-start space-x-3">
-          <Checkbox
-            checked={isCompleted}
-            onCheckedChange={(checked) => 
-              handleExerciseToggle(dayNumber, exerciseIndex, checked as boolean)
-            }
-            className="mt-1"
-          />
-          <div className="flex-1">
-            <div className="flex items-center justify-between mb-2">
-              <h4 className={`font-semibold ${isCompleted ? 'text-green-700 dark:text-green-300' : ''}`}>
-                {exercise.name}
-              </h4>
-              <div className="flex items-center space-x-2">
-                <Badge variant={exercise.type === 'cardio' ? 'secondary' : 'outline'}>
-                  {exercise.type === 'cardio' ? <Heart size={12} className="mr-1" /> : <Dumbbell size={12} className="mr-1" />}
-                  {exercise.type === 'cardio' ? 'Kardió' : 'Erősítés'}
-                </Badge>
-                <div className="flex items-center text-sm text-orange-600 dark:text-orange-400">
-                  <Flame size={12} className="mr-1" />
-                  {exercise.calories} kcal
+      <Card className={`transition-all ${isCompleted ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' : ''}`}>
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between mb-3">
+            <div className="flex-1">
+              <div className="flex items-center space-x-2 mb-2">
+                <Checkbox
+                  checked={isCompleted}
+                  onCheckedChange={(checked) => handleExerciseToggle(dayNumber, section, index, !!checked)}
+                />
+                <h4 className={`font-semibold ${isCompleted ? 'line-through text-gray-500' : ''}`}>
+                  {exercise.name}
+                </h4>
+              </div>
+              
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                {exercise.description}
+              </p>
+
+              <div className="flex flex-wrap gap-2 text-xs">
+                {exercise.sets && (
+                  <Badge variant="outline" className="bg-blue-50 dark:bg-blue-900/20">
+                    <Dumbbell className="mr-1" size={10} />
+                    {exercise.sets}
+                  </Badge>
+                )}
+                {exercise.reps && (
+                  <Badge variant="outline" className="bg-orange-50 dark:bg-orange-900/20">
+                    <Target className="mr-1" size={10} />
+                    {exercise.reps}
+                  </Badge>
+                )}
+                {exercise.duration && (
+                  <Badge variant="outline" className="bg-purple-50 dark:bg-purple-900/20">
+                    <Clock className="mr-1" size={10} />
+                    {exercise.duration}
+                  </Badge>
+                )}
+                {exercise.restTime && (
+                  <Badge variant="outline" className="bg-gray-50 dark:bg-gray-900/20">
+                    💤 {exercise.restTime}
+                  </Badge>
+                )}
+              </div>
+
+              <div className="mt-3 p-2 bg-blue-50 dark:bg-blue-900/20 rounded text-xs">
+                <div className="flex items-center space-x-1 mb-1">
+                  <Shield className="text-blue-500" size={12} />
+                  <span className="font-medium text-blue-700 dark:text-blue-300">Gerinckímélő:</span>
                 </div>
+                <p className="text-blue-600 dark:text-blue-400">{exercise.spineNote}</p>
+              </div>
+
+              <div className="mt-2 p-2 bg-yellow-50 dark:bg-yellow-900/20 rounded text-xs">
+                <div className="flex items-center space-x-1 mb-1">
+                  <AlertTriangle className="text-yellow-500" size={12} />
+                  <span className="font-medium text-yellow-700 dark:text-yellow-300">Módosítás:</span>
+                </div>
+                <p className="text-yellow-600 dark:text-yellow-400">{exercise.modifications}</p>
               </div>
             </div>
-            
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-              {exercise.description}
-            </p>
-            
-            <div className="flex items-center text-sm space-x-4">
-              {exercise.duration && (
-                <div className="flex items-center">
-                  <Clock size={12} className="mr-1" />
-                  {exercise.duration}
-                </div>
-              )}
-              {exercise.reps && (
-                <div className="flex items-center">
-                  <Target size={12} className="mr-1" />
-                  {exercise.reps}
-                  {exercise.sets && ` × ${exercise.sets} sorozat`}
-                </div>
-              )}
-            </div>
-            
-            {exercise.spineNeutral && (
-              <Badge variant="outline" className="mt-2 text-xs bg-blue-50 dark:bg-blue-900/20">
-                🛡️ Gerinckímélő
-              </Badge>
-            )}
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     );
   };
+
+  const WorkoutSection = ({ title, exercises, dayNumber, section }: {
+    title: string;
+    exercises: Exercise[];
+    dayNumber: number;
+    section: string;
+  }) => (
+    <div className="space-y-3">
+      <h3 className="font-semibold text-lg flex items-center space-x-2">
+        <span className="w-2 h-2 rounded-full bg-primary"></span>
+        <span>{title}</span>
+        <Badge variant="outline">{exercises.length} gyakorlat</Badge>
+      </h3>
+      <div className="grid gap-3">
+        {exercises.map((exercise, index) => (
+          <ExerciseCard
+            key={index}
+            exercise={exercise}
+            dayNumber={dayNumber}
+            section={section}
+            index={index}
+          />
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -189,66 +202,56 @@ export function WorkoutPlanner({ onExerciseComplete }: WorkoutPlannerProps) {
           </div>
         </CardHeader>
         <CardContent>
+          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg mb-4">
+            <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">
+              🛡️ Scoliosis-barát edzésterv
+            </h4>
+            <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1">
+              <li>• Minden gyakorlat gerinckímélő</li>
+              <li>• Nincs háthajlítás vagy túlzott gerincterhelés</li>
+              <li>• Fokozatos nehezítés 60 nap alatt</li>
+              <li>• Saját testsúlyos gyakorlatok</li>
+            </ul>
+          </div>
+          
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-4">
             {currentWeekWorkouts.map((workout) => {
               const isSelected = selectedDay === workout.day;
-              const progress = getDayProgress(workout.day);
-              const completedCount = getCompletedExercisesForDay(workout.day);
-              const totalCalories = getTotalCaloriesForDay(workout.day);
+              const weekDays = ["Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat", "Vasárnap"];
+              const weekDay = weekDays[(workout.day - 1) % 7];
+              const stats = getWorkoutStats(workout.day);
               
               return (
                 <Card 
                   key={workout.day}
                   className={`cursor-pointer transition-all hover:shadow-md ${
                     isSelected ? 'ring-2 ring-primary' : ''
-                  } ${
-                    workout.restDay ? 'bg-blue-50 dark:bg-blue-900/20' : ''
                   }`}
                   onClick={() => setSelectedDay(workout.day)}
                 >
                   <CardContent className="p-4">
                     <div className="text-center">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs text-gray-500">{workout.day}. nap</span>
-                        {progress === 100 && (
-                          <CheckCircle2 size={16} className="text-green-500" />
-                        )}
-                      </div>
+                      <div className="text-xs text-gray-500 mb-1">{workout.day}. nap</div>
+                      <h3 className="font-semibold mb-2">{weekDay}</h3>
                       
-                      <h3 className="font-semibold mb-1">{workout.weekDay}</h3>
-                      
-                      {workout.restDay ? (
-                        <div className="text-center py-4">
-                          <div className="text-2xl mb-2">🛌</div>
-                          <p className="text-sm text-blue-600 dark:text-blue-400">Pihenőnap</p>
+                      <div className="space-y-2">
+                        <div className={`inline-flex px-2 py-1 rounded-full text-xs text-white ${getDifficultyColor(workout.difficulty)}`}>
+                          {workout.difficulty}
                         </div>
-                      ) : (
-                        <>
-                          <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">
-                            {workout.focus}
-                          </p>
-                          
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-center text-xs">
-                              <Clock size={12} className="mr-1" />
-                              {workout.totalDuration}
-                            </div>
-                            
-                            <Progress value={progress} className="h-2" />
-                            
-                            <div className="text-xs text-gray-600 dark:text-gray-400">
-                              {completedCount}/{workout.exercises.length} gyakorlat
-                            </div>
-                            
-                            {totalCalories > 0 && (
-                              <div className="flex items-center justify-center text-xs text-orange-600 dark:text-orange-400">
-                                <Flame size={12} className="mr-1" />
-                                {totalCalories} kcal
-                              </div>
-                            )}
+                        
+                        <div className="text-xs space-y-1">
+                          <div className="text-gray-600 dark:text-gray-400">
+                            <Clock className="inline mr-1" size={10} />
+                            {workout.totalDuration}
                           </div>
-                        </>
-                      )}
+                          {stats && (
+                            <div className="text-orange-600 dark:text-orange-400">
+                              <Flame className="inline mr-1" size={10} />
+                              {stats.estimatedCalories} kcal
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -265,69 +268,52 @@ export function WorkoutPlanner({ onExerciseComplete }: WorkoutPlannerProps) {
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="text-xl">
-                  {selectedWorkout.day}. nap - {selectedWorkout.weekDay}
+                  {selectedWorkout.title}
                 </CardTitle>
-                <p className="text-gray-600 dark:text-gray-400">{selectedWorkout.focus}</p>
+                <p className="text-gray-600 dark:text-gray-400">
+                  {selectedWorkout.notes}
+                </p>
               </div>
-              <div className="text-right">
-                <div className="flex items-center text-sm text-gray-600 dark:text-gray-400">
-                  <Clock size={16} className="mr-1" />
+              <div className="flex items-center space-x-2">
+                <Badge variant="outline" className={`${getDifficultyColor(selectedWorkout.difficulty)} text-white`}>
+                  {selectedWorkout.difficulty}
+                </Badge>
+                <Badge variant="secondary">
+                  <Clock className="mr-1" size={12} />
                   {selectedWorkout.totalDuration}
-                </div>
+                </Badge>
+                {workoutStats && (
+                  <Badge variant="outline">
+                    <Flame className="mr-1" size={12} />
+                    {workoutStats.estimatedCalories} kcal
+                  </Badge>
+                )}
               </div>
             </div>
           </CardHeader>
           <CardContent>
-            {selectedWorkout.restDay ? (
-              <div className="text-center py-12">
-                <div className="text-6xl mb-4">🛌</div>
-                <h3 className="text-xl font-semibold mb-2">Pihenőnap</h3>
-                <p className="text-gray-600 dark:text-gray-400">
-                  Ma teljes pihenés! A test regenerációja ugyanolyan fontos, mint az edzés.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
-                  <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-2">
-                    🎯 Gerinckímélő Edzési Irányelvek
-                  </h4>
-                  <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1">
-                    <li>• Minden gyakorlat neutrális gerinctartással</li>
-                    <li>• Nincs háthajlítás vagy túlzott rotáció</li>
-                    <li>• Core stabilizáció előtérben</li>
-                    <li>• Fokozatos intenzitásnövelés</li>
-                  </ul>
-                </div>
-                
-                <div className="space-y-3">
-                  {selectedWorkout.exercises.map((exercise, index) => (
-                    <ExerciseCard
-                      key={index}
-                      exercise={exercise}
-                      dayNumber={selectedWorkout.day}
-                      exerciseIndex={index}
-                    />
-                  ))}
-                </div>
-                
-                <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold">Napi összesítő</span>
-                    <div className="flex items-center space-x-4 text-sm">
-                      <div className="flex items-center">
-                        <CheckCircle2 size={16} className="mr-1 text-green-500" />
-                        {getCompletedExercisesForDay(selectedWorkout.day)}/{selectedWorkout.exercises.length} gyakorlat
-                      </div>
-                      <div className="flex items-center text-orange-600 dark:text-orange-400">
-                        <Flame size={16} className="mr-1" />
-                        {getTotalCaloriesForDay(selectedWorkout.day)} kcal égetve
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            <div className="space-y-8">
+              <WorkoutSection
+                title="🔥 Bemelegítés"
+                exercises={selectedWorkout.warmUp}
+                dayNumber={selectedWorkout.day}
+                section="warmup"
+              />
+              
+              <WorkoutSection
+                title="💪 Fő edzés"
+                exercises={selectedWorkout.mainWorkout}
+                dayNumber={selectedWorkout.day}
+                section="main"
+              />
+              
+              <WorkoutSection
+                title="🧘 Levezetés"
+                exercises={selectedWorkout.coolDown}
+                dayNumber={selectedWorkout.day}
+                section="cooldown"
+              />
+            </div>
           </CardContent>
         </Card>
       )}

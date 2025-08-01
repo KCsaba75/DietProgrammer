@@ -2,12 +2,15 @@ import {
   users, 
   programs, 
   progressEntries,
+  mealPlans,
   type User, 
   type InsertUser,
   type Program,
   type InsertProgram,
   type ProgressEntry,
-  type InsertProgressEntry
+  type InsertProgressEntry,
+  type MealPlan,
+  type InsertMealPlan
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -29,6 +32,11 @@ export interface IStorage {
   createProgressEntry(entry: InsertProgressEntry): Promise<ProgressEntry>;
   getProgressEntriesByProgramId(programId: number): Promise<ProgressEntry[]>;
   getLatestProgressEntry(programId: number): Promise<ProgressEntry | undefined>;
+  
+  // Meal plan methods
+  createMealPlan(mealPlan: InsertMealPlan): Promise<MealPlan>;
+  getMealPlansByDay(day: number): Promise<MealPlan[]>;
+  getAllMealPlans(): Promise<MealPlan[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -123,6 +131,28 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(progressEntries.date))
       .limit(1);
     return entry || undefined;
+  }
+
+  async createMealPlan(mealPlan: InsertMealPlan): Promise<MealPlan> {
+    const [newMealPlan] = await db
+      .insert(mealPlans)
+      .values(mealPlan)
+      .returning();
+    return newMealPlan;
+  }
+
+  async getMealPlansByDay(day: number): Promise<MealPlan[]> {
+    return await db
+      .select()
+      .from(mealPlans)
+      .where(eq(mealPlans.day, day));
+  }
+
+  async getAllMealPlans(): Promise<MealPlan[]> {
+    return await db
+      .select()
+      .from(mealPlans)
+      .orderBy(mealPlans.day, mealPlans.mealType);
   }
 }
 
