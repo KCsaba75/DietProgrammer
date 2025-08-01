@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Navigation } from "@/components/navigation";
 import { ProgramStatus } from "@/components/program-status";
 import { UserManagement } from "@/components/user-management";
+import { WorkoutPlanner } from "@/components/workout-planner";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Play, Utensils, Dumbbell, TrendingUp, Save, ChartLine } from "lucide-react";
@@ -246,17 +247,9 @@ export default function Home({ currentUser, onLogout }: HomeProps) {
         )}
 
         {activeTab === "exercise" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-2xl font-bold">Gerinckímélő Edzés</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-                <Dumbbell className="mx-auto text-4xl mb-4" size={48} />
-                <p>Edzési tartalom itt lesz megjelenítve</p>
-              </div>
-            </CardContent>
-          </Card>
+          <WorkoutPlanner 
+            onExerciseComplete={(count) => setProgressForm(prev => ({ ...prev, exerciseCompleted: count }))} 
+          />
         )}
 
         {activeTab === "progress" && (
@@ -266,7 +259,7 @@ export default function Home({ currentUser, onLogout }: HomeProps) {
                 <CardTitle className="text-2xl font-bold">Haladás Követés</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid md:grid-cols-3 gap-6 mb-8">
+                <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                   <div>
                     <Label htmlFor="weight">Mai súly (kg)</Label>
                     <Input
@@ -301,6 +294,20 @@ export default function Home({ currentUser, onLogout }: HomeProps) {
                       step="0.1"
                       value={progressForm.water}
                       onChange={(e) => setProgressForm(prev => ({ ...prev, water: e.target.value }))}
+                      className="mt-2"
+                    />
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="exercise">Elvégzett gyakorlatok</Label>
+                    <Input
+                      id="exercise"
+                      type="number"
+                      placeholder="0"
+                      min="0"
+                      max="6"
+                      value={progressForm.exerciseCompleted}
+                      onChange={(e) => setProgressForm(prev => ({ ...prev, exerciseCompleted: parseInt(e.target.value) || 0 }))}
                       className="mt-2"
                     />
                   </div>
