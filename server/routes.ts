@@ -76,8 +76,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Már van aktív programod! Előbb fejezd be azt." });
       }
 
+      // Convert date strings to Date objects if present
+      const requestBody = { ...req.body };
+      if (requestBody.startDate && typeof requestBody.startDate === 'string') {
+        requestBody.startDate = new Date(requestBody.startDate);
+      }
+      if (requestBody.endDate && typeof requestBody.endDate === 'string') {
+        requestBody.endDate = new Date(requestBody.endDate);
+      }
+
       const programData = insertProgramSchema.parse({
-        ...req.body,
+        ...requestBody,
         userId,
         isActive: true,
         startDate: new Date(),

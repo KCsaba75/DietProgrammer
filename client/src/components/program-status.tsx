@@ -263,9 +263,12 @@ export function ProgramStatus({ currentUser }: ProgramStatusProps) {
                       Fogyókúra indítása
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="sm:max-w-md">
+                  <DialogContent className="sm:max-w-md" aria-describedby="program-dialog-description">
                     <DialogHeader>
                       <DialogTitle>Új fogyási program indítása</DialogTitle>
+                      <p id="program-dialog-description" className="text-sm text-gray-600 dark:text-gray-400">
+                        Állítsd be az új 60 napos fogyási programod paramétereit.
+                      </p>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
                       <div>
