@@ -68,6 +68,24 @@ export const progressEntriesRelations = relations(progressEntries, ({ one }) => 
   }),
 }));
 
+// Exercise Completions Table
+export const exerciseCompletions = pgTable("exercise_completions", {
+  id: serial("id").primaryKey(),
+  programId: integer("program_id").notNull(),
+  day: integer("day").notNull(),
+  section: text("section").notNull(), // 'warmup', 'main', 'cooldown'
+  exerciseIndex: integer("exercise_index").notNull(),
+  isCompleted: boolean("is_completed").default(false).notNull(),
+  completedAt: timestamp("completed_at").defaultNow(),
+});
+
+export const exerciseCompletionsRelations = relations(exerciseCompletions, ({ one }) => ({
+  program: one(programs, {
+    fields: [exerciseCompletions.programId],
+    references: [programs.id],
+  }),
+}));
+
 export const mealPlansRelations = relations(mealPlans, ({ many }) => ({
   // No direct foreign key, but meal plans are linked by day number
 }));
@@ -96,6 +114,11 @@ export const insertMealPlanSchema = createInsertSchema(mealPlans).omit({
   createdAt: true,
 });
 
+export const insertExerciseCompletionSchema = createInsertSchema(exerciseCompletions).omit({
+  id: true,
+  completedAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertProgram = z.infer<typeof insertProgramSchema>;
@@ -104,3 +127,5 @@ export type InsertProgressEntry = z.infer<typeof insertProgressEntrySchema>;
 export type ProgressEntry = typeof progressEntries.$inferSelect;
 export type InsertMealPlan = z.infer<typeof insertMealPlanSchema>;
 export type MealPlan = typeof mealPlans.$inferSelect;
+export type InsertExerciseCompletion = z.infer<typeof insertExerciseCompletionSchema>;
+export type ExerciseCompletion = typeof exerciseCompletions.$inferSelect;

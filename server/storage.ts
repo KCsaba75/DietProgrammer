@@ -3,6 +3,7 @@ import {
   programs, 
   progressEntries,
   mealPlans,
+  exerciseCompletions,
   type User, 
   type InsertUser,
   type Program,
@@ -10,7 +11,9 @@ import {
   type ProgressEntry,
   type InsertProgressEntry,
   type MealPlan,
-  type InsertMealPlan
+  type InsertMealPlan,
+  type ExerciseCompletion,
+  type InsertExerciseCompletion
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -37,6 +40,12 @@ export interface IStorage {
   createMealPlan(mealPlan: InsertMealPlan): Promise<MealPlan>;
   getMealPlansByDay(day: number): Promise<MealPlan[]>;
   getAllMealPlans(): Promise<MealPlan[]>;
+  
+  // Exercise completion methods
+  createExerciseCompletion(completion: InsertExerciseCompletion): Promise<ExerciseCompletion>;
+  updateExerciseCompletion(programId: number, day: number, section: string, exerciseIndex: number, isCompleted: boolean): Promise<ExerciseCompletion>;
+  getExerciseCompletions(programId: number): Promise<ExerciseCompletion[]>;
+  getExerciseCompletionsByDay(programId: number, day: number): Promise<ExerciseCompletion[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -153,6 +162,72 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(mealPlans)
       .orderBy(mealPlans.day, mealPlans.mealType);
+  }
+
+  // Exercise completion methods
+  async createExerciseCompletion(completion: InsertExerciseCompletion): Promise<ExerciseCompletion> {
+    const [result] = await db
+      .insert(exerciseCompletions)
+      .values(completion)
+      .returning();
+    return result;
+  }
+
+  async updateExerciseCompletion(programId: number, day: number, section: string, exerciseIndex: number, isCompleted: boolean): Promise<ExerciseCompletion> {
+    // Try to find existing completion record
+    const [existing] = await db
+      .select()
+      .from(exerciseCompletions)
+      .where(
+        and(
+          eq(exerciseCompletions.programId, programId),
+          eq(exerciseCompletions.day, day),
+          eq(exerciseCompletions.section, section),
+          eq(exerciseCompletions.exerciseIndex, exerciseIndex)
+        )
+      );
+
+    if (existing) {
+      // Update existing record
+      const [updated] = await db
+        .update(exerciseCompletions)
+        .set({ isCompleted })
+        .where(eq(exerciseCompletions.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      // Create new record
+      const [created] = await db
+        .insert(exerciseCompletions)
+        .values({
+          programId,
+          day,
+          section,
+          exerciseIndex,
+          isCompleted
+        })
+        .returning();
+      return created;
+    }
+  }
+
+  async getExerciseCompletions(programId: number): Promise<ExerciseCompletion[]> {
+    return await db
+      .select()
+      .from(exerciseCompletions)
+      .where(eq(exerciseCompletions.programId, programId));
+  }
+
+  async getExerciseCompletionsByDay(programId: number, day: number): Promise<ExerciseCompletion[]> {
+    return await db
+      .select()
+      .from(exerciseCompletions)
+      .where(
+        and(
+          eq(exerciseCompletions.programId, programId),
+          eq(exerciseCompletions.day, day)
+        )
+      );
   }
 }
 

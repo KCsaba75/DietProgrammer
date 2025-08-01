@@ -41,6 +41,14 @@ export default function Home({ currentUser, onLogout }: HomeProps) {
     queryFn: () => api.getActiveProgram(currentUser.id),
   });
 
+  // Check if program is active to control tab access
+  const isProgramActive = !!activeProgram?.isActive;
+
+  // Redirect to home if accessing restricted tab without active program
+  if (!isProgramActive && (activeTab === "diet" || activeTab === "exercise" || activeTab === "progress")) {
+    setActiveTab("home");
+  }
+
   const { data: programs = [] } = useQuery({
     queryKey: ["/api/programs", currentUser.id],
     queryFn: () => api.getPrograms(currentUser.id),
@@ -124,6 +132,7 @@ export default function Home({ currentUser, onLogout }: HomeProps) {
         onTabChange={setActiveTab} 
         currentUser={currentUser}
         onLogout={onLogout}
+        isProgramActive={isProgramActive}
       />
       
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -233,15 +242,18 @@ export default function Home({ currentUser, onLogout }: HomeProps) {
           </Card>
         )}
 
-        {activeTab === "diet" && (
+        {activeTab === "diet" && isProgramActive && (
           <DietPlanner currentDay={activeProgram?.daysCompleted ? activeProgram.daysCompleted + 1 : 1} />
         )}
 
-        {activeTab === "exercise" && (
-          <WorkoutPlanner currentDay={activeProgram?.daysCompleted ? activeProgram.daysCompleted + 1 : 1} />
+        {activeTab === "exercise" && isProgramActive && (
+          <WorkoutPlanner 
+            currentDay={activeProgram?.daysCompleted ? activeProgram.daysCompleted + 1 : 1} 
+            activeProgram={activeProgram}
+          />
         )}
 
-        {activeTab === "progress" && (
+        {activeTab === "progress" && isProgramActive && (
           <>
             <Card className="mb-6">
               <CardHeader>
@@ -315,11 +327,16 @@ export default function Home({ currentUser, onLogout }: HomeProps) {
 
                 <Button 
                   onClick={handleSaveProgress} 
-                  disabled={saveProgressMutation.isPending || !activeProgram}
+                  disabled={saveProgressMutation.isPending || !isProgramActive}
                 >
                   <Save className="mr-2" size={16} />
-                  Haladás Mentése
+                  {saveProgressMutation.isPending ? "Mentés..." : "Haladás Mentése"}
                 </Button>
+                {!isProgramActive && (
+                  <p className="text-sm text-red-600 dark:text-red-400 mt-2">
+                    ⚠️ Haladás mentéséhez indítsd el a fogyási programot!
+                  </p>
+                )}
               </CardContent>
             </Card>
 

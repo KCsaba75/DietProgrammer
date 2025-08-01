@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertProgramSchema, insertProgressEntrySchema, insertUserSchema } from "@shared/schema";
+import { insertProgramSchema, insertProgressEntrySchema, insertUserSchema, insertExerciseCompletionSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -220,6 +220,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error initializing meal plans:", error);
       res.status(500).json({ message: "Hiba az étrendek inicializálásakor" });
+    }
+  });
+
+  // Exercise completion routes
+  app.get("/api/programs/:id/exercise-completions", async (req, res) => {
+    try {
+      const programId = parseInt(req.params.id);
+      if (isNaN(programId)) {
+        return res.status(400).json({ message: "Érvénytelen program azonosító" });
+      }
+
+      const completions = await storage.getExerciseCompletions(programId);
+      res.json(completions);
+    } catch (error) {
+      console.error("Error fetching exercise completions:", error);
+      res.status(500).json({ message: "Hiba a gyakorlat állapotok betöltésekor" });
+    }
+  });
+
+  app.get("/api/programs/:id/exercise-completions/:day", async (req, res) => {
+    try {
+      const programId = parseInt(req.params.id);
+      const day = parseInt(req.params.day);
+      
+      if (isNaN(programId) || isNaN(day)) {
+        return res.status(400).json({ message: "Érvénytelen paraméterek" });
+      }
+
+      const completions = await storage.getExerciseCompletionsByDay(programId, day);
+      res.json(completions);
+    } catch (error) {
+      console.error("Error fetching exercise completions for day:", error);
+      res.status(500).json({ message: "Hiba a napi gyakorlat állapotok betöltésekor" });
+    }
+  });
+
+  app.post("/api/programs/:id/exercise-completions", async (req, res) => {
+    try {
+      const programId = parseInt(req.params.id);
+      if (isNaN(programId)) {
+        return res.status(400).json({ message: "Érvénytelen program azonosító" });
+      }
+
+      const { day, section, exerciseIndex, isCompleted } = req.body;
+      
+      const completion = await storage.updateExerciseCompletion(
+        programId, 
+        day, 
+        section, 
+        exerciseIndex, 
+        isCompleted
+      );
+      
+      res.json(completion);
+    } catch (error) {
+      console.error("Error updating exercise completion:", error);
+      res.status(500).json({ message: "Hiba a gyakorlat állapot mentésekor" });
     }
   });
 

@@ -10,19 +10,20 @@ interface NavigationProps {
   onTabChange: (tab: TabType) => void;
   currentUser: { id: string; username: string };
   onLogout: () => void;
+  isProgramActive: boolean;
 }
 
-export function Navigation({ activeTab, onTabChange, currentUser, onLogout }: NavigationProps) {
+export function Navigation({ activeTab, onTabChange, currentUser, onLogout, isProgramActive }: NavigationProps) {
   const { theme, toggleTheme } = useTheme();
 
   const tabs = [
-    { id: "home" as TabType, label: "Kezdőlap", icon: Home },
-    { id: "users" as TabType, label: "Felhasználók", icon: User },
-    { id: "programs" as TabType, label: "Programok", icon: Play },
-    { id: "diet" as TabType, label: "Étrend", icon: Utensils },
-    { id: "exercise" as TabType, label: "Edzés", icon: Dumbbell },
-    { id: "progress" as TabType, label: "Haladás", icon: TrendingUp },
-  ];
+    { id: "home" as TabType, label: "Kezdőlap", icon: Home, requiresProgram: false },
+    { id: "users" as TabType, label: "Felhasználók", icon: User, requiresProgram: false },
+    { id: "programs" as TabType, label: "Programok", icon: Play, requiresProgram: false },
+    { id: "diet" as TabType, label: "Étrend", icon: Utensils, requiresProgram: true },
+    { id: "exercise" as TabType, label: "Edzés", icon: Dumbbell, requiresProgram: true },
+    { id: "progress" as TabType, label: "Haladás", icon: TrendingUp, requiresProgram: true },
+  ].filter(tab => !tab.requiresProgram || isProgramActive);
 
   return (
     <>

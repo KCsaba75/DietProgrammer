@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Play, Square, AlertCircle, Weight, Target, Flame, Calendar, Clock, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
@@ -15,7 +16,12 @@ interface ProgramStatusProps {
 }
 
 export function ProgramStatus({ currentUser }: ProgramStatusProps) {
-  const [startWeight, setStartWeight] = useState("");
+  const [programForm, setProgramForm] = useState({
+    name: "",
+    currentWeight: "",
+    targetWeight: ""
+  });
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -39,7 +45,8 @@ export function ProgramStatus({ currentUser }: ProgramStatusProps) {
         title: "Siker!",
         description: "A fogyási program elindult!",
       });
-      setStartWeight("");
+      setProgramForm({ name: "", currentWeight: "", targetWeight: "" });
+      setIsDialogOpen(false);
     },
     onError: () => {
       toast({
@@ -71,24 +78,55 @@ export function ProgramStatus({ currentUser }: ProgramStatusProps) {
   });
 
   const handleStartProgram = () => {
-    if (!startWeight || parseFloat(startWeight) <= 0) {
+    if (!programForm.name.trim()) {
       toast({
         title: "Hiba",
-        description: "Kérjük, adja meg a kezdősúlyt!",
+        description: "Kérlek adj meg egy program nevet!",
         variant: "destructive",
       });
       return;
     }
 
-    const programName = `${currentUser.username} - Gerinckímélő Fogyókúra #${new Date().getFullYear()}`;
-    
+    if (!programForm.currentWeight || parseFloat(programForm.currentWeight) <= 0) {
+      toast({
+        title: "Hiba",
+        description: "Kérlek adj meg egy érvényes jelenlegi súlyt!",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!programForm.targetWeight || parseFloat(programForm.targetWeight) <= 0) {
+      toast({
+        title: "Hiba",
+        description: "Kérlek adj meg egy érvényes célsúlyt!",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (parseFloat(programForm.targetWeight) >= parseFloat(programForm.currentWeight)) {
+      toast({
+        title: "Hiba",
+        description: "A célsúlynak kisebbnek kell lennie a jelenlegi súlynál!",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const today = new Date();
+    const endDate = new Date(today);
+    endDate.setDate(today.getDate() + 60);
+
     createProgramMutation.mutate({
-      name: programName,
-      startWeight: startWeight,
-      targetWeight: (parseFloat(startWeight) - 16).toString(), // Default 16kg loss goal
+      userId: currentUser.id,
+      name: programForm.name.trim(),
+      startWeight: programForm.currentWeight,
+      targetWeight: programForm.targetWeight,
       dailyCalorieGoal: 1500,
       isActive: true,
-      userId: currentUser.id,
+      startDate: today,
+      endDate: endDate,
     });
   };
 
@@ -156,51 +194,149 @@ export function ProgramStatus({ currentUser }: ProgramStatusProps) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid md:grid-cols-2 gap-6">
-            {/* Start Weight Input */}
-            <div className="space-y-4">
-              <Label htmlFor="startWeight">Kezdősúly (kg)</Label>
-              <div className="relative">
-                <Input
-                  id="startWeight"
-                  type="number"
-                  placeholder="85.5"
-                  step="0.1"
-                  min="30"
-                  max="300"
-                  value={startWeight}
-                  onChange={(e) => setStartWeight(e.target.value)}
-                  disabled={isProgramActive}
-                  className="pr-10"
-                />
-                <span className="absolute right-3 top-3 text-gray-400 text-sm">kg</span>
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {/* Current Weight - only show value if program is active */}
+            <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <div className="flex items-center space-x-2 mb-2">
+                <Weight className="text-blue-500" size={20} />
+                <span className="text-sm font-medium text-blue-700 dark:text-blue-300">Jelenlegi súly</span>
               </div>
+              <p className="text-2xl font-bold text-blue-800 dark:text-blue-200">
+                {isProgramActive ? (currentWeight ? `${currentWeight} kg` : `${startWeightNum} kg`) : "--"}
+              </p>
+              <p className="text-xs text-blue-600 dark:text-blue-400">
+                {isProgramActive ? "Aktuális mérés" : "Program nincs elindítva"}
+              </p>
             </div>
 
-            {/* Program Action Button */}
-            <div className="space-y-4">
-              <Label>Program Kezelés</Label>
-              <Button
-                onClick={isProgramActive ? handleStopProgram : handleStartProgram}
-                disabled={createProgramMutation.isPending || updateProgramMutation.isPending}
-                className={`w-full ${
-                  isProgramActive
-                    ? "bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700"
-                    : "bg-gradient-to-r from-primary to-primary/80 hover:from-primary/80 hover:to-primary"
-                } text-white`}
-              >
-                {isProgramActive ? (
-                  <>
-                    <Square className="mr-2" size={16} />
-                    Program Leállítása
-                  </>
-                ) : (
-                  <>
-                    <Play className="mr-2" size={16} />
-                    Program Indítása
-                  </>
-                )}
-              </Button>
+            {/* Target Weight - only show value if program is active */}
+            <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+              <div className="flex items-center space-x-2 mb-2">
+                <Target className="text-green-500" size={20} />
+                <span className="text-sm font-medium text-green-700 dark:text-green-300">Célsúly</span>
+              </div>
+              <p className="text-2xl font-bold text-green-800 dark:text-green-200">
+                {isProgramActive && targetWeightNum ? `${targetWeightNum} kg` : "--"}
+              </p>
+              <p className="text-xs text-green-600 dark:text-green-400">
+                {isProgramActive ? "60 napos cél" : "Program nincs elindítva"}
+              </p>
+            </div>
+
+            {/* Daily Calorie Goal - always show 1500 when no program, program value when active */}
+            <div className="p-4 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800">
+              <div className="flex items-center space-x-2 mb-2">
+                <Flame className="text-orange-500" size={20} />
+                <span className="text-sm font-medium text-orange-700 dark:text-orange-300">Napi kalória cél</span>
+              </div>
+              <p className="text-2xl font-bold text-orange-800 dark:text-orange-200">
+                {isProgramActive ? `${activeProgram.dailyCalorieGoal} kcal` : "1500 kcal"}
+              </p>
+              <p className="text-xs text-orange-600 dark:text-orange-400">
+                {isProgramActive ? "Program alapján" : "Alapértelmezett"}
+              </p>
+            </div>
+
+            {/* Weight Loss Progress - only show if program active */}
+            <div className="p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+              <div className="flex items-center space-x-2 mb-2">
+                <Trophy className="text-purple-500" size={20} />
+                <span className="text-sm font-medium text-purple-700 dark:text-purple-300">Eddigi fogyás</span>
+              </div>
+              <p className="text-2xl font-bold text-purple-800 dark:text-purple-200">
+                {isProgramActive ? (weightLoss ? `${weightLoss.toFixed(1)} kg` : "0.0 kg") : "--"}
+              </p>
+              <p className="text-xs text-purple-600 dark:text-purple-400">
+                {isProgramActive ? "Kezdés óta" : "Program nincs elindítva"}
+              </p>
+            </div>
+          </div>
+
+          {/* Program Controls */}
+          <div className="mt-6 flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              {!isProgramActive ? (
+                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button className="bg-primary hover:bg-primary/90">
+                      <Play className="mr-2" size={16} />
+                      Fogyókúra indítása
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>Új fogyási program indítása</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div>
+                        <Label htmlFor="programName">Program neve</Label>
+                        <Input
+                          id="programName"
+                          value={programForm.name}
+                          onChange={(e) => setProgramForm(prev => ({ ...prev, name: e.target.value }))}
+                          placeholder="pl. 2025 januári fogyókúra"
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="currentWeight">Jelenlegi súly (kg)</Label>
+                        <Input
+                          id="currentWeight"
+                          type="number"
+                          step="0.1"
+                          min="30"
+                          max="300"
+                          value={programForm.currentWeight}
+                          onChange={(e) => setProgramForm(prev => ({ ...prev, currentWeight: e.target.value }))}
+                          placeholder="pl. 85.5"
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="targetWeight">Célsúly (kg)</Label>
+                        <Input
+                          id="targetWeight"
+                          type="number"
+                          step="0.1"
+                          min="30"
+                          max="300"
+                          value={programForm.targetWeight}
+                          onChange={(e) => setProgramForm(prev => ({ ...prev, targetWeight: e.target.value }))}
+                          placeholder="pl. 70.0"
+                          className="mt-1"
+                        />
+                      </div>
+                      <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg">
+                        <p className="text-sm text-blue-700 dark:text-blue-300">
+                          📅 A program 60 napig tart<br/>
+                          🔥 Napi kalória cél: 1500 kcal<br/>
+                          🏃‍♀️ Gerinckímélő edzésterv
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex justify-end space-x-2">
+                      <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                        Mégse
+                      </Button>
+                      <Button 
+                        onClick={handleStartProgram}
+                        disabled={createProgramMutation.isPending}
+                      >
+                        {createProgramMutation.isPending ? "Indítás..." : "Program indítása"}
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              ) : (
+                <Button 
+                  variant="destructive" 
+                  onClick={handleStopProgram}
+                  disabled={updateProgramMutation.isPending}
+                >
+                  <Square className="mr-2" size={16} />
+                  {updateProgramMutation.isPending ? "Leállítás..." : "Program leállítása"}
+                </Button>
+              )}
             </div>
           </div>
 
@@ -263,73 +399,6 @@ export function ProgramStatus({ currentUser }: ProgramStatusProps) {
           </div>
         </CardContent>
       </Card>
-
-      {/* Quick Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
-                <Weight className="text-white" size={20} />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Jelenlegi súly</p>
-                <p className="text-2xl font-bold">
-                  {currentWeight ? `${currentWeight} kg` : "-- kg"}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary/80 rounded-lg flex items-center justify-center">
-                <Target className="text-white" size={20} />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Célsúly</p>
-                <p className="text-2xl font-bold">
-                  {targetWeightNum ? `${targetWeightNum} kg` : "-- kg"}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center">
-                <Flame className="text-white" size={20} />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Napi kalória cél</p>
-                <p className="text-2xl font-bold">
-                  {activeProgram?.dailyCalorieGoal || 1500}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg flex items-center justify-center">
-                <Calendar className="text-white" size={20} />
-              </div>
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Eddigi fogyás</p>
-                <p className="text-2xl font-bold">
-                  {weightLoss ? `${weightLoss.toFixed(1)} kg` : "-- kg"}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
     </>
   );
 }

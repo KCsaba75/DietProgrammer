@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,12 +24,77 @@ import { workoutPlan, getCurrentWeekWorkouts, getWorkoutByDay, getWorkoutStats, 
 
 interface WorkoutPlannerProps {
   currentDay?: number;
+  activeProgram?: any;
 }
 
-export function WorkoutPlanner({ currentDay = 1 }: WorkoutPlannerProps) {
+interface ExerciseCompletion {
+  id: number;
+  programId: number;
+  day: number;
+  section: string;
+  exerciseIndex: number;
+  isCompleted: boolean;
+  completedAt: string;
+}
+
+export function WorkoutPlanner({ currentDay = 1, activeProgram }: WorkoutPlannerProps) {
   const [selectedWeek, setSelectedWeek] = useState(Math.ceil(currentDay / 7));
   const [selectedDay, setSelectedDay] = useState<number | null>(currentDay);
   const [completedExercises, setCompletedExercises] = useState<Set<string>>(new Set());
+  
+  const queryClient = useQueryClient();
+  
+  // Fetch exercise completions for the active program
+  const { data: exerciseCompletions = [] } = useQuery({
+    queryKey: ["/api/programs", activeProgram?.id, "exercise-completions"],
+    queryFn: async () => {
+      if (!activeProgram?.id) return [];
+      const response = await fetch(`/api/programs/${activeProgram.id}/exercise-completions`);
+      if (!response.ok) throw new Error("Failed to fetch exercise completions");
+      return response.json();
+    },
+    enabled: !!activeProgram?.id,
+  });
+
+  // Mutation for updating exercise completion
+  const updateExerciseCompletionMutation = useMutation({
+    mutationFn: async ({ day, section, exerciseIndex, isCompleted }: {
+      day: number;
+      section: string;
+      exerciseIndex: number;
+      isCompleted: boolean;
+    }) => {
+      if (!activeProgram?.id) throw new Error("No active program");
+      
+      const response = await fetch(`/api/programs/${activeProgram.id}/exercise-completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ day, section, exerciseIndex, isCompleted }),
+      });
+      
+      if (!response.ok) throw new Error("Failed to update exercise completion");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["/api/programs", activeProgram?.id, "exercise-completions"],
+      });
+    },
+  });
+
+  // Update local state when database completions change
+  useEffect(() => {
+    const newCompletedExercises = new Set<string>();
+    exerciseCompletions.forEach((completion: ExerciseCompletion) => {
+      if (completion.isCompleted) {
+        const exerciseId = `${completion.day}-${completion.section}-${completion.exerciseIndex}`;
+        newCompletedExercises.add(exerciseId);
+      }
+    });
+    setCompletedExercises(newCompletedExercises);
+  }, [exerciseCompletions]);
   
   const totalWeeks = Math.ceil(workoutPlan.length / 7);
   const currentWeekWorkouts = getCurrentWeekWorkouts((selectedWeek - 1) * 7 + 1);
@@ -35,6 +102,7 @@ export function WorkoutPlanner({ currentDay = 1 }: WorkoutPlannerProps) {
   const workoutStats = selectedDay ? getWorkoutStats(selectedDay) : null;
 
   const handleExerciseToggle = (dayNumber: number, section: string, exerciseIndex: number, checked: boolean) => {
+    // Update local state immediately for responsiveness
     const exerciseId = `${dayNumber}-${section}-${exerciseIndex}`;
     const newCompleted = new Set(completedExercises);
     
@@ -45,6 +113,16 @@ export function WorkoutPlanner({ currentDay = 1 }: WorkoutPlannerProps) {
     }
     
     setCompletedExercises(newCompleted);
+    
+    // Update database
+    if (activeProgram?.id) {
+      updateExerciseCompletionMutation.mutate({
+        day: dayNumber,
+        section,
+        exerciseIndex,
+        isCompleted: checked,
+      });
+    }
   };
 
   const isExerciseCompleted = (dayNumber: number, section: string, exerciseIndex: number): boolean => {
